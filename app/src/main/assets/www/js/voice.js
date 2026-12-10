@@ -1,4 +1,7 @@
-/* Obrolan suara (WebRTC). Sinyal lewat Firebase di rooms/<kode>/voice dan rooms/<kode>/rtc */
+/* Obrolan suara (WebRTC). Sinyal lewat Firebase di rooms/<kode>/voice dan rooms/<kode>/rtc.
+   - voice/<host|guest> ada  = pemain itu sedang menyalakan mic
+   - Sambungan dibuat otomatis begitu salah satu pemain menyalakan mic.
+   - Pemain yang mic-nya mati tetap mendengar lawan, tapi suaranya tidak dikirim. */
 (function () {
   'use strict';
   var Catur = window.Catur;
@@ -10,16 +13,28 @@
   function toast(t) { if (Catur.toast) Catur.toast(t); }
 
   var ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
-  var V = { on: false, busy: false, stream: null, pc: null, sid: null, tok: null, peerTok: null, code: null, role: null, applied: {}, q: null, rtc: null, audio: null, state: 'off', peerOn: null };
+  var V = { on: false, busy: false, stream: null, pc: null, sid: null, code: null, role: null, applied: {}, q: null, rtc: null,
+    audio: null, peerOn: null, cleaning: false, settingAns: false, failToast: false, rt: null };
 
-  function setUi(state) {
-    if (state) V.state = state;
-    if (!V.on) V.state = 'off';
+  var pubSig = '';
+  function publish() {
+    var c = O.ctx(), v = { w: false, b: false };
+    if (c) { v[c.color] = V.on; v[c.color === 'w' ? 'b' : 'w'] = !!V.peerOn; }
+    var sig = (v.w ? 1 : 0) + '' + (v.b ? 1 : 0) + (c ? c.color : '');
+    if (sig === pubSig) return;
+    pubSig = sig; Catur.voice = v;
+    if (Catur.render) Catur.render();
+  }
+
+  function setUi() {
+    var live = !!(V.pc && V.pc.connectionState === 'connected');
+    var st = V.on ? (live ? 'live' : 'wait') : (V.peerOn ? 'listen' : 'off');
     var b = $('btnVoice');
-    var ring = V.state === 'off' && V.peerOn;
-    b.className = 'mbtn' + (V.state === 'off' ? '' : ' pri') + (V.state === 'wait' || ring ? ' wait' : '');
-    b.innerHTML = '<i class="fa-solid fa-microphone' + (V.state === 'off' ? '-slash' : '') + '"></i>';
-    b.title = ring ? 'Lawan mengaktifkan suara (ketuk untuk gabung)' : V.state === 'off' ? 'Aktifkan obrolan suara' : (V.state === 'live' ? 'Suara tersambung (ketuk untuk keluar)' : 'Menunggu lawan (ketuk untuk keluar)');
+    b.className = 'mbtn' + (V.on ? ' pri' : '') + (V.on && !live ? ' wait' : '');
+    b.innerHTML = '<i class="fa-solid fa-' + (st === 'off' ? 'microphone-slash' : st === 'listen' ? 'volume-high' : 'microphone') + '"></i>';
+    b.title = st === 'off' ? 'Nyalakan mic' : st === 'listen' ? 'Kamu mendengar lawan (ketuk untuk nyalakan mic)'
+      : st === 'live' ? 'Mic menyala dan tersambung (ketuk untuk matikan)' : 'Mic menyala, menunggu sambungan (ketuk untuk matikan)';
+    publish();
   }
 
   function audioEl() {
@@ -34,23 +49,39 @@
   }
 
   function closePc() {
+    clearTimeout(V.rt);
     if (V.pc) { try { V.pc.onicecandidate = null; V.pc.ontrack = null; V.pc.onconnectionstatechange = null; V.pc.close(); } catch (e) {} }
-    V.pc = null; V.sid = null; V.applied = {}; V.q = null;
+    V.pc = null; V.sid = null; V.applied = {}; V.q = null; V.settingAns = false;
     if (V.audio) { try { V.audio.srcObject = null; } catch (e) {} }
   }
 
-  function postIce(pc, c) {
+  function audioTr(pc) {
+    var l = pc.getTransceivers(), i;
+    for (i = 0; i < l.length; i++) if (l[i].receiver && l[i].receiver.track && l[i].receiver.track.kind === 'audio') return l[i];
+    return null;
+  }
+
+  /* pasang / lepas suara kita ke sambungan yang sudah ada, tanpa negosiasi ulang */
+  function attachMic() {
+    if (!V.pc) return;
+    var tr = audioTr(V.pc);
+    if (!tr) return;
+    var t = V.stream ? V.stream.getAudioTracks()[0] : null;
+    try { tr.sender.replaceTrack(t || null).catch(noop); } catch (e) {}
+  }
+
+  function postIce(c) {
     O.post('rooms/' + V.code + '/rtc/ice_' + V.role, { sid: V.sid, c: c }).catch(noop);
   }
 
-  function makePc(sid) {
+  function makePc(sid, offerer) {
     var pc = new RTCPeerConnection(ICE);
     V.pc = pc; V.sid = sid; V.applied = {};
-    V.stream.getTracks().forEach(function (t) { pc.addTrack(t, V.stream); });
+    if (offerer) pc.addTransceiver('audio', { direction: 'sendrecv' });
     pc.onicecandidate = function (e) {
       if (!e.candidate || V.pc !== pc) return;
       var c = e.candidate.toJSON();
-      if (V.q) V.q.push(c); else postIce(pc, c);
+      if (V.q) V.q.push(c); else postIce(c);
     };
     pc.ontrack = function (e) {
       var a = audioEl();
@@ -59,8 +90,17 @@
     };
     pc.onconnectionstatechange = function () {
       if (V.pc !== pc) return;
-      if (pc.connectionState === 'connected') { setUi('live'); toast('Suara tersambung'); }
-      else if (pc.connectionState === 'failed') { setUi('wait'); toast('Koneksi suara gagal. Jaringan mungkin memblokir sambungan langsung.'); }
+      var s = pc.connectionState;
+      if (s === 'connected') { V.failToast = false; clearTimeout(V.rt); }
+      else if (s === 'failed' || s === 'disconnected') {
+        clearTimeout(V.rt);
+        if (V.role === 'host') {
+          V.rt = setTimeout(function () {   /* host membuat sesi baru kalau sambungan mati */
+            if (V.pc === pc && pc.connectionState !== 'connected') { closePc(); if (Catur.refresh) Catur.refresh(); }
+          }, s === 'failed' ? 500 : 5000);
+        }
+      }
+      setUi();
     };
     return pc;
   }
@@ -78,82 +118,83 @@
     });
   }
 
-  function makeOffer(peerTok) {
+  function makeOffer() {
     closePc();
-    var sid = rnd(), pc = makePc(sid);
+    var sid = rnd(), pc = makePc(sid, true);
     V.q = [];
+    attachMic();
     pc.createOffer().then(function (o) { return pc.setLocalDescription(o); }).then(function () {
       if (V.pc !== pc) return;
       var d = pc.localDescription;
-      return O.put('rooms/' + V.code + '/rtc', { sid: sid, 'for': peerTok, offer: { type: d.type, sdp: d.sdp } });
+      return O.put('rooms/' + V.code + '/rtc', { sid: sid, offer: { type: d.type, sdp: d.sdp } });
     }).then(function () {
       if (V.pc !== pc) return;
       var q = V.q || []; V.q = null;
-      q.forEach(function (c) { postIce(pc, c); });
-    }).catch(function () { if (V.pc === pc) toast('Gagal memulai suara'); });
+      q.forEach(postIce);
+    }).catch(function () { if (V.pc === pc) { closePc(); } });
+    setUi();
   }
 
   function answerOffer(rtc) {
     closePc();
-    var pc = makePc(rtc.sid);
-    pc.setRemoteDescription({ type: rtc.offer.type, sdp: rtc.offer.sdp }).then(function () { return pc.createAnswer(); })
-      .then(function (a) { return pc.setLocalDescription(a); }).then(function () {
-        if (V.pc !== pc) return;
-        var d = pc.localDescription;
-        return O.put('rooms/' + V.code + '/rtc/answer', { sid: rtc.sid, type: d.type, sdp: d.sdp });
-      }).then(applyIce).catch(function () { if (V.pc === pc) toast('Gagal menjawab suara'); });
+    var pc = makePc(rtc.sid, false);
+    pc.setRemoteDescription({ type: rtc.offer.type, sdp: rtc.offer.sdp }).then(function () {
+      if (V.pc !== pc) return;
+      var tr = audioTr(pc);
+      if (tr) { try { tr.direction = 'sendrecv'; } catch (e) {} }
+      attachMic();
+      return pc.createAnswer();
+    }).then(function (a) { if (V.pc === pc) return pc.setLocalDescription(a); }).then(function () {
+      if (V.pc !== pc) return;
+      var d = pc.localDescription;
+      return O.put('rooms/' + V.code + '/rtc/answer', { sid: rtc.sid, type: d.type, sdp: d.sdp });
+    }).then(applyIce).catch(function () { if (V.pc === pc) closePc(); });
+    setUi();
   }
 
-  function watchPeer(room, info) {
-    var vo = room.voice || {}, on = !!(info.me === 'host' ? vo.guest : vo.host);
-    if (V.peerOn !== null && on !== V.peerOn) {
-      if (on) {
-        toast('Lawanmu mengaktifkan suara. Ketuk 🎤 untuk bergabung.');
-        if (!V.on && Catur.play) Catur.play('notify');
-      } else toast('Lawanmu mematikan suara');
-    }
+  function watchPeer(on) {
     V.peerOn = on;
-    if (!V.on) setUi();
   }
 
   function onRoom(room, info) {
-    watchPeer(room, info);
-    if (!V.on) return;
-    if (info.code !== V.code) { stop(true); return; }
+    V.code = info.code; V.role = info.me;
     var vo = room.voice || {}, rtc = room.rtc || {};
-    var peer = V.role === 'host' ? vo.guest : vo.host;
     V.rtc = rtc;
-    if (!peer) {
+    watchPeer(!!(info.me === 'host' ? vo.guest : vo.host));
+    var need = !!(vo.host || vo.guest);
+
+    if (!need) {
       if (V.pc) closePc();
-      V.peerTok = null;
-      if (V.state !== 'wait') setUi('wait');
+      if (info.me === 'host' && room.rtc && !V.cleaning) {
+        V.cleaning = true;
+        O.del('rooms/' + V.code + '/rtc').catch(noop).then(function () { V.cleaning = false; });
+      }
+      setUi();
       return;
     }
-    if (V.role === 'host') {
-      if (V.peerTok !== peer) { V.peerTok = peer; makeOffer(peer); return; }
+    if (info.me === 'host') {
+      if (!V.pc) { makeOffer(); return; }
       var a = rtc.answer;
-      if (V.pc && a && a.sid === V.sid && rtc.sid === V.sid && !V.pc.remoteDescription && !V.settingAns) {
+      if (a && a.sid === V.sid && rtc.sid === V.sid && !V.pc.remoteDescription && !V.settingAns) {
         var pc = V.pc;
         V.settingAns = true;
         pc.setRemoteDescription({ type: a.type, sdp: a.sdp }).then(function () { V.settingAns = false; applyIce(); })
           .catch(function () { V.settingAns = false; });
       } else applyIce();
     } else {
-      if (rtc.offer && rtc['for'] === V.tok && rtc.sid && rtc.sid !== V.sid) { answerOffer(rtc); return; }
+      if (rtc.offer && rtc.sid && rtc.sid !== V.sid) { answerOffer(rtc); return; }
       applyIce();
     }
+    setUi();
   }
 
-  function stop(local) {
-    var code = V.code, role = V.role, was = V.on;
-    closePc();
+  function stopMic(del) {
+    var was = V.on;
     if (V.stream) { V.stream.getTracks().forEach(function (t) { t.stop(); }); V.stream = null; }
-    V.on = false; V.tok = null; V.peerTok = null; V.settingAns = false;
-    if (was && code && !local) {
-      O.del('rooms/' + code + '/voice/' + role).catch(noop);
-      if (role === 'host') O.del('rooms/' + code + '/rtc').catch(noop);
-    }
-    setUi('off');
+    V.on = false;
+    attachMic();
+    if (was && del && V.code && V.role) O.del('rooms/' + V.code + '/voice/' + V.role).catch(noop);
+    setUi();
   }
 
   function start() {
@@ -169,12 +210,12 @@
         var c2 = O.ctx();
         if (!c2 || c2.code !== c.code) { s.getTracks().forEach(function (t) { t.stop(); }); V.busy = false; return; }
         V.stream = s; V.on = true; V.busy = false;
-        V.code = c.code; V.role = c.me; V.tok = rnd(); V.peerTok = null;
-        setUi('wait');
-        toast('Suara aktif. Menunggu lawan ikut mengaktifkan suara.');
-        return O.put('rooms/' + V.code + '/voice/' + V.role, V.tok).then(function () {
+        V.code = c.code; V.role = c.me;
+        attachMic();
+        setUi();
+        return O.put('rooms/' + V.code + '/voice/' + V.role, rnd()).then(function () {
           if (Catur.refresh) Catur.refresh();
-        }).catch(function () { stop(true); toast('Gagal mengaktifkan suara. Periksa koneksi.'); });
+        }).catch(function () { stopMic(false); toast('Gagal menyalakan suara. Periksa koneksi.'); });
       }).catch(function (e) {
         V.busy = false;
         toast(e && e.name === 'NotAllowedError' ? 'Izin mikrofon ditolak' : 'Mikrofon tidak bisa dipakai');
@@ -183,8 +224,17 @@
 
   var prevRoom = Catur.onRoom, prevStop = Catur.onStop;
   Catur.onRoom = function (r, i) { if (prevRoom) prevRoom(r, i); onRoom(r, i); };
-  Catur.onStop = function () { if (prevStop) prevStop(); V.peerOn = null; if (V.on) stop(false); setUi(); };
+  Catur.onStop = function () {
+    if (prevStop) prevStop();
+    stopMic(true);
+    closePc();
+    V.peerOn = null; V.rtc = null; V.code = null;
+    setUi();
+  };
 
-  $('btnVoice').onclick = function () { if (V.on) stop(false); else start(); };
-  setUi('off');
+  $('btnVoice').onclick = function () {
+    if (V.on) { stopMic(true); if (Catur.refresh) setTimeout(Catur.refresh, 400); }
+    else start();
+  };
+  setUi();
 })();
