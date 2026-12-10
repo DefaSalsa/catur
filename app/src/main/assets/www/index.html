@@ -25,7 +25,11 @@
 
     <div id="onbar" class="hidden w-full items-center justify-between gap-2 c-card rounded-xl px-3 py-2 text-sm">
       <span id="onInfo" class="min-w-0"></span>
-      <button id="btnResign" class="mbtn shrink-0" style="padding:.35rem .7rem"><i class="fa-solid fa-flag"></i> Menyerah</button>
+      <div class="flex gap-2 shrink-0">
+        <button id="btnChat" class="mbtn relative" style="padding:.35rem .7rem" title="Obrolan"><i class="fa-solid fa-comments"></i><span id="chatBadge" class="badge"></span></button>
+        <button id="btnVoice" class="mbtn" style="padding:.35rem .7rem" title="Obrolan suara"><i class="fa-solid fa-microphone-slash"></i></button>
+        <button id="btnResign" class="mbtn" style="padding:.35rem .7rem" title="Menyerah"><i class="fa-solid fa-flag"></i></button>
+      </div>
     </div>
     <div class="w-full flex items-center gap-2 text-sm font-semibold"><span id="topDot" class="dot"></span><span id="topName"></span></div>
     <div id="board"></div>
@@ -55,10 +59,18 @@
       <button id="hLocal" class="hbtn"><i class="fa-solid fa-user-group"></i> Main berdua (satu HP)</button>
       <div class="c-card rounded-2xl p-4 flex flex-col gap-3">
         <div class="font-semibold"><i class="fa-solid fa-globe c-acc"></i> Mabar online</div>
-        <input id="hName" maxlength="16" placeholder="Nama kamu" class="inp">
-        <button id="hCreate" class="hbtn pri"><i class="fa-solid fa-plus"></i> Buat room</button>
+        <label for="hName" class="text-sm c-sub">Nama kamu (wajib, untuk buat maupun gabung)</label>
+        <input id="hName" maxlength="16" placeholder="Ketik namamu di sini" class="inp" autocomplete="off">
+        <div class="text-sm c-sub mt-1">Warna kamu kalau buat room</div>
         <div class="flex gap-2">
-          <input id="hCode" maxlength="5" placeholder="Kode room" class="inp flex-1" style="text-transform:uppercase">
+          <button id="hcW" class="seg">Putih</button>
+          <button id="hcB" class="seg">Hitam</button>
+          <button id="hcR" class="seg">Acak</button>
+        </div>
+        <button id="hCreate" class="hbtn pri"><i class="fa-solid fa-plus"></i> Buat room</button>
+        <div class="text-sm c-sub mt-1">Atau gabung ke room temanmu</div>
+        <div class="flex gap-2">
+          <input id="hCode" maxlength="5" placeholder="Kode room" class="inp flex-1" style="text-transform:uppercase" autocomplete="off">
           <button id="hJoin" class="hbtn" style="width:auto;padding:0 1rem">Gabung</button>
         </div>
         <div id="hResume" class="hidden flex-col gap-2"></div>
@@ -85,6 +97,21 @@
       </div>
     </div>
   </div>
+  <div id="chat">
+    <div class="flex items-center justify-between px-3 py-2 font-semibold">
+      <span><i class="fa-solid fa-comments c-acc"></i> Obrolan</span>
+      <button id="chatClose" class="btn" title="Tutup"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div id="chatList" class="px-3 text-sm"></div>
+    <div id="chatTray" class="px-3 pt-2"></div>
+    <div class="flex gap-2 p-3 items-center">
+      <button id="chatEmoji" class="btn" title="Emoji"><i class="fa-solid fa-face-smile"></i></button>
+      <button id="chatStk" class="btn" title="Stiker"><i class="fa-solid fa-note-sticky"></i></button>
+      <input id="chatInp" maxlength="200" placeholder="Tulis pesan..." class="inp flex-1" autocomplete="off">
+      <button id="chatSend" class="btn" style="background:var(--acc);color:var(--acc-on)" title="Kirim"><i class="fa-solid fa-paper-plane"></i></button>
+    </div>
+  </div>
+  <div id="stk"></div>
   <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 c-toast text-sm px-4 py-2 rounded-xl shadow-lg"></div>
 
   <script src="js/chess.js"></script>
@@ -95,5 +122,7 @@
   <script src="js/hint.js"></script>
   <script src="js/online.js"></script>
   <script src="js/score.js"></script>
+  <script src="js/chat.js"></script>
+  <script src="js/voice.js"></script>
 </body>
 </html>
