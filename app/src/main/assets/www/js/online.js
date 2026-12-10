@@ -124,6 +124,7 @@
     if (S.es) { try { S.es.close(); } catch (e) {} S.es = null; }
     if (S.poll) { clearInterval(S.poll); S.poll = null; }
     clearTimeout(S.kt);
+    if (Catur.onStop) { try { Catur.onStop(); } catch (e) {} }
   }
   function kick() { clearTimeout(S.kt); S.kt = setTimeout(refresh, 60); }
   function refresh() {
@@ -183,6 +184,7 @@
     } else if (!changed) {
       Catur.render();
     }
+    if (Catur.onRoom) { try { Catur.onRoom(room, { code: S.code, me: S.me }); } catch (e) {} }
   }
 
   /* ---------- aksi ---------- */
@@ -219,13 +221,13 @@
 
   async function create() {
     var name = getName();
-    if (!name) { msg('Isi nama dulu'); return; }
+    if (!name) { msg('Isi nama dulu'); $('hName').focus(); return; }
     msg('Membuat room...');
     try {
       for (var t = 0; t < 6; t++) {
         var code = rnd(5, CH), ex = await jget('rooms/' + code);
         if (ex === null) {
-          await jput('rooms/' + code, { host: { id: myId, name: name }, hostColor: Math.random() < 0.5 ? 'w' : 'b', round: 0, created: Date.now() });
+          await jput('rooms/' + code, { host: { id: myId, name: name }, hostColor: hc === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : hc, round: 0, created: Date.now() });
           msg(''); enter(code, 'host'); return;
         }
       }
@@ -235,7 +237,7 @@
 
   async function join() {
     var name = getName(), code = $('hCode').value.replace(/\s/g, '').toUpperCase();
-    if (!name) { msg('Isi nama dulu'); return; }
+    if (!name) { msg('Isi nama dulu'); $('hName').focus(); return; }
     if (code.length !== 5) { msg('Kode room harus 5 karakter'); return; }
     msg('Menggabung...');
     try {
@@ -278,12 +280,30 @@
     get: function (p, q) { return fetch(url(p) + (q || ''), { cache: 'no-store' }).then(ok); },
     put: function (p, v) { return retry(function () { return jput(p, v); }, 3); },
     del: function (p) { return jdel(p); },
+    post: function (p, v) { return fetch(url(p), { method: 'POST', body: JSON.stringify(v) }).then(ok); },
+    patch: function (p, v) { return retry(function () { return jpatch(p, v); }, 3); },
     ctx: function () {
       if (mode !== 'online' || !S.room) return null;
       var r = S.room, nm = S.me === 'host' ? (r.host && r.host.name) : (r.guest && r.guest.name);
-      return { code: S.code, round: S.round, color: S.color, name: nm || lsGet('catur.name') || 'Pemain' };
+      return { code: S.code, me: S.me, round: S.round, color: S.color, name: nm || lsGet('catur.name') || 'Pemain' };
     }
   };
+
+  Catur.refresh = refresh;
+  Catur.toast = toast;
+
+  /* ---------- pilihan warna host ---------- */
+  var hc = lsGet('catur.hc');
+  if (hc !== 'w' && hc !== 'b') hc = 'r';
+  function paintHc() {
+    [['w', 'hcW'], ['b', 'hcB'], ['r', 'hcR']].forEach(function (x) {
+      $(x[1]).className = 'seg' + (hc === x[0] ? ' on' : '');
+    });
+  }
+  [['w', 'hcW'], ['b', 'hcB'], ['r', 'hcR']].forEach(function (x) {
+    $(x[1]).onclick = function () { hc = x[0]; lsSet('catur.hc', hc); paintHc(); };
+  });
+  paintHc();
 
   /* ---------- pemasangan tombol ---------- */
   $('hCreate').onclick = create;
