@@ -1,0 +1,47 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Muat build.env
+        run: grep -E '^[A-Za-z_]+=' build.env >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.2
+
+      - name: Vendor library (Tailwind, Font Awesome, Howler)
+        run: |
+          V=app/src/main/assets/www/vendor
+          mkdir -p $V/fa/css $V/fa/webfonts
+          curl -fsSL https://cdn.tailwindcss.com/3.4.17 -o $V/tailwind.js
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/howler/2.2.4/howler.min.js -o $V/howler.min.js
+          FA=https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1
+          curl -fsSL $FA/css/all.min.css -o $V/fa/css/all.min.css
+          for f in fa-solid-900 fa-regular-400 fa-brands-400; do
+            curl -fsSL $FA/webfonts/$f.woff2 -o $V/fa/webfonts/$f.woff2
+          done
+
+      - name: Siapkan keystore
+        run: base64 -d keystore.b64 > "$KEYSTORE_PATH"
+
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catur-apk
+          path: app/build/outputs/apk/release/*.apk
