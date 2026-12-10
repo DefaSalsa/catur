@@ -8,8 +8,8 @@ def envFile = rootProject.file("build.env")
 if (envFile.exists()) {
     envFile.withInputStream { envProps.load(it) }
 }
-def cfg = { String key, String def ->
-    return System.getenv(key) ?: envProps.getProperty(key, def)
+def cfg = { String key, String fallback ->
+    return System.getenv(key) ?: envProps.getProperty(key, fallback)
 }
 
 def ksFile = rootProject.file(cfg("KEYSTORE_PATH", "catur.jks"))
