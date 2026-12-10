@@ -1,0 +1,19 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "players": {
+      ".indexOn": [
+        "pts"
+      ],
+      "$id": {
+        ".read": true,
+        ".write": true
+      }
+    }
+  }
+}
