@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Catur</title>
+<link rel="stylesheet" href="vendor/fa/css/all.min.css">
+<link rel="stylesheet" href="css/app.css">
+<script src="js/theme.js"></script>
+<script src="vendor/tailwind.js"></script>
+<script src="vendor/howler.min.js"></script>
+</head>
+<body class="c-bg c-fg">
+  <div class="max-w-xl mx-auto px-2 pt-3 pb-4 flex flex-col items-center gap-2">
+    <header class="w-full flex items-center justify-between">
+      <h1 class="text-xl font-bold"><i class="fa-solid fa-chess-knight c-acc"></i> Catur</h1>
+      <div class="flex gap-2">
+        <button id="btnHome" class="btn" title="Menu"><i class="fa-solid fa-house"></i></button>
+        <button id="btnSound" class="btn" title="Suara"><i class="fa-solid fa-volume-high"></i></button>
+        <button id="btnUndo" class="btn" title="Langkah balik"><i class="fa-solid fa-rotate-left"></i></button>
+        <button id="btnFlip" class="btn" title="Putar papan"><i class="fa-solid fa-arrows-up-down"></i></button>
+        <button id="btnNew" class="btn" title="Game baru"><i class="fa-solid fa-plus"></i></button>
+      </div>
+    </header>
+
+    <div id="onbar" class="hidden w-full items-center justify-between gap-2 c-card rounded-xl px-3 py-2 text-sm">
+      <span id="onInfo" class="min-w-0"></span>
+      <button id="btnResign" class="mbtn shrink-0" style="padding:.35rem .7rem"><i class="fa-solid fa-flag"></i> Menyerah</button>
+    </div>
+    <div class="w-full flex items-center gap-2 text-sm font-semibold"><span id="topDot" class="dot"></span><span id="topName"></span></div>
+    <div id="board"></div>
+    <div class="w-full flex items-center gap-2 text-sm font-semibold"><span id="botDot" class="dot"></span><span id="botName"></span></div>
+
+    <div id="status" class="text-center font-semibold c-acc min-h-[1.5rem]"></div>
+    <button id="btnHint" class="mbtn pri"><i class="fa-solid fa-lightbulb"></i> Petunjuk</button>
+    <div id="hintInfo" class="text-center text-sm c-ok min-h-[1.25rem]"></div>
+    <div id="moves" class="w-full max-h-24 overflow-y-auto text-sm c-sub flex flex-wrap gap-x-3 gap-y-1"></div>
+  </div>
+
+  <div id="modal" class="hidden fixed inset-0 z-50 bg-black/70 items-center justify-center p-6">
+    <div class="c-card rounded-2xl p-5 w-full max-w-xs text-center shadow-xl">
+      <h2 id="mt" class="text-xl font-bold mb-1"></h2>
+      <p id="mx" class="c-sub mb-4"></p>
+      <div id="mb" class="flex flex-wrap justify-center gap-2"></div>
+    </div>
+  </div>
+
+
+  <div id="home" class="fixed inset-0 z-40 c-bg overflow-y-auto">
+    <div class="max-w-sm mx-auto p-6 flex flex-col gap-4 min-h-full justify-center">
+      <div class="text-center">
+        <i class="fa-solid fa-chess-knight text-6xl c-acc"></i>
+        <h1 class="text-4xl font-bold mt-2">Catur</h1>
+      </div>
+      <button id="hLocal" class="hbtn"><i class="fa-solid fa-user-group"></i> Main berdua (satu HP)</button>
+      <div class="c-card rounded-2xl p-4 flex flex-col gap-3">
+        <div class="font-semibold"><i class="fa-solid fa-globe c-acc"></i> Mabar online</div>
+        <input id="hName" maxlength="16" placeholder="Nama kamu" class="inp">
+        <button id="hCreate" class="hbtn pri"><i class="fa-solid fa-plus"></i> Buat room</button>
+        <div class="flex gap-2">
+          <input id="hCode" maxlength="5" placeholder="Kode room" class="inp flex-1" style="text-transform:uppercase">
+          <button id="hJoin" class="hbtn" style="width:auto;padding:0 1rem">Gabung</button>
+        </div>
+        <div id="hResume" class="hidden flex-col gap-2"></div>
+        <p id="hMsg" class="text-sm c-err min-h-[1.25rem]"></p>
+      </div>
+      <div class="c-card rounded-2xl p-4 flex flex-col gap-2">
+        <div class="font-semibold"><i class="fa-solid fa-trophy c-acc"></i> Skor</div>
+        <div id="hScore" class="text-sm c-sub flex flex-col gap-1"></div>
+        <button id="hBoard" class="hbtn"><i class="fa-solid fa-ranking-star"></i> Papan peringkat</button>
+        <div id="hBoardList" class="hidden text-sm"></div>
+        <button id="hReset" class="text-sm c-mut underline self-start">Reset skor saya</button>
+      </div>
+      <div class="c-card rounded-2xl p-4 flex flex-col gap-3">
+        <div class="font-semibold"><i class="fa-solid fa-circle-half-stroke c-acc"></i> Mode tampilan</div>
+        <div id="hMode" class="flex gap-2"></div>
+        <div class="font-semibold mt-1"><i class="fa-solid fa-palette c-acc"></i> Warna aksen</div>
+        <div id="hSwatches" class="flex flex-wrap gap-2"></div>
+        <div class="flex gap-2">
+          <input id="hHex" maxlength="7" placeholder="#ec4899" class="inp flex-1" autocapitalize="off" autocomplete="off">
+          <button id="hHexOk" class="hbtn" style="width:auto;padding:0 1rem">Terapkan</button>
+        </div>
+        <p id="hAccMsg" class="text-sm c-err min-h-[1.25rem]"></p>
+        <button id="hAccReset" class="text-sm c-mut underline self-start">Kembalikan ke pink</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-50 c-toast text-sm px-4 py-2 rounded-xl shadow-lg"></div>
+
+  <script src="js/chess.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/sfx-data.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/hint.js"></script>
+  <script src="js/online.js"></script>
+  <script src="js/score.js"></script>
+</body>
+</html>
