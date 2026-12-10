@@ -138,3 +138,9 @@ html, body { margin: 0; -webkit-tap-highlight-color: transparent; }
 }
 @keyframes micPulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 #btnVoice.wait { animation: micPulse 1.2s ease-in-out infinite; }
+
+/* bidak yang sudah dimakan + ikon mic di dekat nama */
+.cap { display: inline-flex; flex-wrap: wrap; align-items: center; font-size: 1.05rem; line-height: 1; min-width: 0; }
+.cap .pc { margin-right: -.12em; }
+.cap .adv { font-size: .75rem; font-weight: 700; color: var(--mut); margin-left: .5rem; font-family: sans-serif; }
+#topVoice, #botVoice { font-size: .8rem; }
