@@ -5,7 +5,7 @@
   var Catur = window.Catur, game = Catur.game;
   var CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var mode = 'local';
-  var S = { code: null, me: null, room: null, color: 'w', round: -1, es: null, poll: null, kt: null, tick: 0, applied: 0, waited: false };
+  var S = { code: null, me: null, room: null, color: 'w', round: -1, es: null, poll: null, kt: null, tick: 0, applied: 0, waited: false, synced: false };
 
   function $(id) { return document.getElementById(id); }
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -67,6 +67,20 @@
     if (n) lsSet('catur.name', n);
     return n;
   }
+  /* jembatan ke aplikasi Android (notifikasi HP + menjaga koneksi saat di latar belakang) */
+  function droid(fn) {
+    var args = Array.prototype.slice.call(arguments, 1), A = window.CaturAndroid;
+    try { if (A && A[fn]) A[fn].apply(A, args); } catch (e) {}
+  }
+  var PN = { P: 'Pion', N: 'Kuda', B: 'Gajah', R: 'Benteng', Q: 'Ratu', K: 'Raja' };
+  function sqName(i) { return 'abcdefgh'[i & 7] + (8 - (i >> 3)); }
+  function describe(m) {
+    if (m.flag === 'k') return 'Rokade pendek';
+    if (m.flag === 'q') return 'Rokade panjang';
+    var nm = PN[String(m.piece).toUpperCase()] || 'Bidak', t = nm + (m.captured ? ' makan ' + (PN[String(m.captured).toUpperCase()] || 'bidak') + ' di ' : ' ke ') + sqName(m.to);
+    if (m.flag === 'p' && m.promo) t += ', jadi ' + (PN[String(m.promo).toUpperCase()] || 'bidak baru');
+    return t;
+  }
   function opp(c) { return c === 'w' ? 'b' : 'w'; }
 
   /* ---------- mode ---------- */
@@ -84,7 +98,7 @@
   function enter(code, role) {
     stopSync();
     mode = 'online';
-    S.code = code; S.me = role; S.room = null; S.round = -1; S.applied = 0; S.tick = 0; S.waited = false;
+    S.code = code; S.me = role; S.room = null; S.round = -1; S.applied = 0; S.tick = 0; S.waited = false; S.synced = false;
     Catur.endKey = function () { return 'online:' + S.code + ':' + S.round; };
     lsSet('catur.session', JSON.stringify({ code: code, me: role }));
     Catur.canMove = function (color) {
@@ -99,6 +113,7 @@
     Catur.reset();
     hideHome();
     startSync();
+    droid('askNotif'); droid('keepAlive', true);
   }
 
   function leaveToHome(text) {
@@ -124,6 +139,7 @@
     if (S.es) { try { S.es.close(); } catch (e) {} S.es = null; }
     if (S.poll) { clearInterval(S.poll); S.poll = null; }
     clearTimeout(S.kt);
+    droid('keepAlive', false);
     if (Catur.onStop) { try { Catur.onStop(); } catch (e) {} }
   }
   function kick() { clearTimeout(S.kt); S.kt = setTimeout(refresh, 60); }
@@ -176,14 +192,21 @@
         if (!game.playUci(srv[i])) { toast('Langkah lawan tidak valid'); break; }
       }
       changed = true;
+      if (S.synced) {
+        var lh = game.hist[game.hist.length - 1], gs = game.status(), who = (Catur.labels[opp(S.color)] || 'Lawan');
+        if (gs.over) droid('pushNote', who + ' sudah jalan', gs.result === 'draw' ? 'Game berakhir remis' : 'Skakmat! Kamu kalah');
+        else droid('pushNote', who + ' sudah jalan', 'Giliranmu. ' + (lh ? describe(lh.m) : '') + (gs.check ? ' - Skak!' : ''));
+      }
     }
     if (changed) { Catur.markLast(); Catur.render(); Catur.afterMove(); }
 
     if (room.result && !game.status().over && !Catur.forced) {
       Catur.forceResult({ result: room.result.winner, reason: room.result.reason });
+      if (S.synced) droid('pushNote', 'Game selesai', room.result.reason === 'menyerah' ? 'Lawan menyerah. Kamu menang!' : 'Game telah berakhir');
     } else if (!changed) {
       Catur.render();
     }
+    S.synced = true;
     if (Catur.onRoom) { try { Catur.onRoom(room, { code: S.code, me: S.me }); } catch (e) {} }
   }
 
