@@ -1,0 +1,57 @@
+plugins {
+    id 'com.android.application'
+}
+
+// Baca konfigurasi dari build.env (environment variable tetap diutamakan)
+def envProps = new Properties()
+def envFile = rootProject.file("build.env")
+if (envFile.exists()) {
+    envFile.withInputStream { envProps.load(it) }
+}
+def cfg = { String key, String def ->
+    return System.getenv(key) ?: envProps.getProperty(key, def)
+}
+
+def ksFile = rootProject.file(cfg("KEYSTORE_PATH", "catur.jks"))
+
+android {
+    namespace 'id.dstech.catur'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId cfg("APP_ID", "id.dstech.catur")
+        minSdk cfg("MIN_SDK", "1").toInteger()
+        targetSdk cfg("TARGET_SDK", "34").toInteger()
+        versionCode cfg("VERSION_CODE", "1").toInteger()
+        versionName cfg("VERSION_NAME", "1.0")
+    }
+
+    signingConfigs {
+        release {
+            if (ksFile.exists()) {
+                storeFile ksFile
+                storePassword cfg("KEYSTORE_PASSWORD", "")
+                keyAlias cfg("KEYSTORE_ALIAS", "catur26")
+                keyPassword cfg("KEYSTORE_PASSWORD", "")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ksFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+    }
+}
