@@ -109,3 +109,32 @@ html, body { margin: 0; -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* ---------- obrolan, stiker, suara ---------- */
+.badge { display: none; position: absolute; top: -5px; right: -5px; min-width: 1.1rem; height: 1.1rem; padding: 0 .25rem; border-radius: 999px; background: var(--err); color: #fff; font-size: .7rem; line-height: 1.1rem; font-weight: 700; }
+.badge.on { display: block; }
+#chat { display: none; position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 62vh; flex-direction: column; background: var(--card); color: var(--fg); border-radius: 1rem 1rem 0 0; box-shadow: 0 -4px 20px rgba(0,0,0,.3); }
+#chat.show { display: flex; animation: riseIn .2s ease-out; }
+#chatList { flex: 1; min-height: 7rem; overflow-y: auto; display: flex; flex-direction: column; gap: .3rem; }
+#chatTray { display: none; max-height: 11rem; overflow-y: auto; }
+#chatTray.show { display: grid; grid-template-columns: repeat(auto-fill, minmax(2.6rem, 1fr)); gap: .25rem; }
+#chatTray button { height: 2.6rem; border-radius: .6rem; border: 0; background: var(--card2); font-size: 1.4rem; line-height: 1; }
+#chatTray button:active { background: var(--card3); }
+.cm { word-break: break-word; }
+.cm b { color: var(--mut); margin-right: .35rem; }
+.cm.me b { color: var(--acc-text); }
+.cm .stk-i { font-size: 1.9rem; vertical-align: middle; }
+#stk { position: fixed; inset: 0; z-index: 45; display: none; align-items: center; justify-content: center; pointer-events: none; }
+#stk.show { display: flex; }
+#stk .box { text-align: center; animation: stkPop 2.6s ease-out forwards; filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
+#stk .box i { font-size: min(34vw, 9rem); }
+#stk .who { margin-top: .4rem; display: inline-block; padding: .2rem .8rem; border-radius: 999px; background: var(--toast-bg); color: var(--toast-fg); font-size: .85rem; font-weight: 600; }
+@keyframes stkPop {
+  0% { opacity: 0; transform: scale(.3) rotate(-14deg); }
+  12% { opacity: 1; transform: scale(1.18) rotate(5deg); }
+  22% { transform: scale(1) rotate(0); }
+  80% { opacity: 1; transform: scale(1) translateY(0); }
+  100% { opacity: 0; transform: scale(1) translateY(-24px); }
+}
+@keyframes micPulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+#btnVoice.wait { animation: micPulse 1.2s ease-in-out infinite; }
