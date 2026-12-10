@@ -114,6 +114,10 @@
     var top = orient === 'w' ? 'b' : 'w', bot = orient;
     $('topName').textContent = lab(top);
     $('botName').textContent = lab(bot);
+    var cap = captured(), vc = Catur.voice || {};
+    $('topCap').innerHTML = cap[top]; $('botCap').innerHTML = cap[bot];
+    $('topVoice').style.display = vc[top] ? '' : 'none';
+    $('botVoice').style.display = vc[bot] ? '' : 'none';
     $('topDot').className = 'dot' + (!st.over && p.turn === top ? ' on' : '');
     $('botDot').className = 'dot' + (!st.over && p.turn === bot ? ' on' : '');
     $('status').textContent = statusText(st);
@@ -122,6 +126,26 @@
     $('btnUndo').style.display = Catur.noUndo ? 'none' : '';
     renderMoves();
     if (anim) animateMove(anim.m);
+  }
+
+  /* bidak lawan yang sudah dimakan tiap pemain + selisih nilai */
+  var VAL = { P: 1, N: 3, B: 3, R: 5, Q: 9 }, ORD = 'QRBNP';
+  function captured() {
+    var by = { w: [], b: [] }, sc = { w: 0, b: 0 }, out = { w: '', b: '' };
+    game.hist.forEach(function (h) {
+      var cp = h.m.captured, k;
+      if (!cp) return;
+      k = C.colorOf(cp) === 'w' ? 'b' : 'w';
+      by[k].push(cp); sc[k] += VAL[cp.toUpperCase()] || 0;
+    });
+    ['w', 'b'].forEach(function (k) {
+      by[k].sort(function (a, b) { return ORD.indexOf(a.toUpperCase()) - ORD.indexOf(b.toUpperCase()); });
+      out[k] = by[k].map(function (cp) {
+        return '<span class="pc ' + (C.colorOf(cp) === 'w' ? 'pw' : 'pb') + '">' + GLYPH[cp.toUpperCase()] + VS + '</span>';
+      }).join('');
+      if (sc[k] > sc[k === 'w' ? 'b' : 'w']) out[k] += '<span class="adv">+' + (sc[k] - sc[k === 'w' ? 'b' : 'w']) + '</span>';
+    });
+    return out;
   }
 
   /* ---------- animasi bidak ---------- */
