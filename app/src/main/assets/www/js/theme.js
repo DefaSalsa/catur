@@ -49,6 +49,7 @@
       : (contrast(a, '#ffffff') >= 3 ? a : mix(a, '#000000', 0.45)));
     st.setProperty('--sq-l', l);
     st.setProperty('--sq-d', d);
+    try { if (window.CaturAndroid) window.CaturAndroid.setBars(dark ? '#000000' : '#ffffff', dark); } catch (e) {}
   }
 
   mode = lsGet('catur.mode');
